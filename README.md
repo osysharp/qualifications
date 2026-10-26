@@ -85,3 +85,90 @@ signed — and their files are in their copy of their data and are erased when t
 
 [github.com/osysharp/qualifications](https://github.com/osysharp/qualifications). Its tests (`tests/`) are a boat hire's: every
 behaviour above, each seam shown, and the pages under `osy test --pixels`.
+
+## Examples
+
+Taken from this package's own tests, which compile and run on every release.
+
+```osy
+using Osysharp.Identity;
+using Osysharp.UserAccounts;
+using Osysharp.Qualifications;
+
+[Test(Lake)]
+[runas(Dan)]
+void a_check_says_valid_expired_missing_or_revoked_in_a_sentence() {
+  var ada = CheckQualification(Ada, "safety-briefing");
+  Assert.True(ada.IsValid);
+  Assert.Equal("Safety briefing is valid until 28 February 2027.", ada.Reason);
+  var bo = CheckQualification(Bo, "safety-briefing");
+  Assert.Equal(QualificationState.Expired, bo.State);
+  Assert.Equal("Safety briefing expired on 30 September 2026.", bo.Reason);
+  Assert.Equal("No Skipper's licence on record.", CheckQualification(Eve, "skipper-licence").Reason);
+  Assert.Equal("Hire waiver has not been signed.", CheckQualification(Eve, "hire-waiver").Reason);
+  RevokeQualification(ada.Qualification!, "Briefed the wrong person");
+  Assert.Equal("Safety briefing was revoked: Briefed the wrong person.", CheckQualification(Ada, "safety-briefing").Reason);
+  Assert.Equal("There is no qualification kind 'sailing'.", Assert.Throws<ValidationException>(() => CheckQualification(Ada, "sailing")).Message);
+}
+```
+
+From [`tests/checking.test.osy`](tests/checking.test.osy).
+
+```osy
+using Osysharp.Identity;
+using Osysharp.UserAccounts;
+using Osysharp.Qualifications;
+using Osysharp.Workflow;
+
+[Test(Lake)]
+[runas(Dan)]
+void a_holder_is_told_thirty_days_before_a_lapse_and_again_when_it_lapses() {
+  var c = CheckQualification(Ada, "safety-briefing").Qualification!;
+  Workflow.Settle(c);
+  TestClock.Set(new DateTime(2027, 1, 28, 12, 0, 0));
+  Workflow.Settle(c);
+  Background.Settle();
+  Assert.Equal(0, HeardCount("expiringsoon"));
+  TestClock.Set(new DateTime(2027, 1, 30, 12, 0, 0));
+  Workflow.Settle(c);
+  Background.Settle();
+  Assert.Equal(1, Heard.Count(h => h.Event == "expiringsoon" && h.Detail == "safety-briefing:Ada Moreno"));
+  Assert.True(CheckQualification(Ada, "safety-briefing").ExpiresSoon);
+  Assert.Equal(1, LapsingWithin(30).Count);
+  TestClock.Set(new DateTime(2027, 3, 1, 0, 1, 0));
+  Workflow.Settle(c);
+  Background.Settle();
+  Assert.Equal(1, Heard.Count(h => h.Event == "expired" && h.Detail == "safety-briefing:Ada Moreno"));
+  Assert.Equal(1, HeardCount("expiringsoon"));
+  Assert.Equal(1, LapsedWithin(30).Count);
+}
+```
+
+From [`tests/life.test.osy`](tests/life.test.osy).
+
+```osy
+using Osysharp.Identity;
+using Osysharp.UserAccounts;
+using Osysharp.Qualifications;
+
+[Test(Lake)]
+[runas(Ada)]
+void a_customer_reads_their_own_qualifications_and_nobody_elses() {
+  Assert.Equal(1, Qualification.Count());
+  Assert.Equal(0, QualificationsOf(Bo).Count);
+  runas(Dan) { Assert.Equal(2, Qualification.Count()); }
+}
+```
+
+From [`tests/security.test.osy`](tests/security.test.osy).
+
+## Learn more
+
+- [The Osysharp.Qualifications reference](https://osysharp.com/reference/ui/qualifications-kit/)
+- [Osysharp.Qualifications in the package catalogue](https://osysharp.com/packages/#osysharp-qualifications)
+- [The Osy# reference](https://osysharp.com/reference/) — the language, the runtime and every kit
+- [`llms-full.txt`](https://osysharp.com/llms-full.txt) — the whole reference and specification as one Markdown file, for a coding agent
+
+## Licence
+
+MIT — see [`LICENSE`](LICENSE).
