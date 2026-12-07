@@ -1,0 +1,8 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+using Osysharp.Storage;
+
+/// THE SEAM — who records qualifications for anybody, verifies what people submit, revokes, and reads everybody's.
+/// Nobody, until the app says: `policy IssuesQualifications => IsStaff;`.
+virtual policy IssuesQualifications => false;

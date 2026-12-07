@@ -1,0 +1,11 @@
+namespace Osysharp.Qualifications;
+
+/// A kind waiting for the person's signature, with the exact text they sign.
+public class ToSign {
+  public Guid Kind;
+  public string Name = "";
+  public string Description = "";
+  public Guid Text;
+  public int Version;
+  public string Body = "";
+}

@@ -1,0 +1,15 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Ui;
+
+/// The desk.
+[Route("/staff/qualifications")] [Layout(WorkspaceFrame)] [Authorize(ChecksQualifications)] [Render(CSR)] [Title("Qualifications")]
+[Nav("Qualifications", Order = 60)]
+public component QualificationsDeskPage() {
+  render {
+    Stack(gap: 6, w: "100%", maxW: "1200px") {
+      PageHead("Qualifications", subtitle: "What lapses soon, what waits for verification, and anybody's record.");
+      QualificationsDesk();
+    }
+  }
+}

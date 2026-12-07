@@ -1,0 +1,5 @@
+namespace Osysharp.Qualifications;
+
+/// Staff did not accept a submitted qualification — `Qualification.Reason` says why.
+[Event("Qualification not accepted")]
+public sealed class QualificationRejected { public Qualification Qualification; }

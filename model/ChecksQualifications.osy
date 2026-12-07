@@ -1,0 +1,8 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+using Osysharp.Storage;
+
+/// THE SEAM — who may look up anybody's qualifications (to let them in, to put them on a shift) without issuing any.
+/// Whoever issues, until the app widens it: `policy ChecksQualifications => IsStaff || IsDoorTeam;`.
+virtual policy ChecksQualifications => IssuesQualifications;

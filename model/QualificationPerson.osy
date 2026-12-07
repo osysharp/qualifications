@@ -1,0 +1,8 @@
+namespace Osysharp.Qualifications;
+
+/// Somebody the desk may look up.
+public class QualificationPerson {
+  public Guid Id;
+  public string Name = "";
+  public string Email = "";
+}

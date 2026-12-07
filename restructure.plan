@@ -1,0 +1,254 @@
+# restructure.plan — Osysharp.Qualifications
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 75 declarations: 39 given a home (13 as instance members, 1 beside their type), 0 tied, 0 with no home, 36 stay.
+# names: 24 renamed, 0 need a name, 14 keep theirs.
+
+## dependents — 4 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../privacy-qualifications                 package
+../privacy-qualifications/tests           app
+../shift-scheduling-qualifications        package
+../shift-scheduling-qualifications/tests  app
+
+## docs — 2 pages read, 5 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/ui/qualifications-kit.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/qualifications-kit.md:50
+# left untouched, does not parse as Osy#: README.md:33
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Docs/reference/ui/qualifications-kit.md:17: RecordQualification
+# ../../Docs/reference/ui/qualifications-kit.md:17: SignQualification
+# ../../Docs/reference/ui/qualifications-kit.md:18: AttachEvidence
+# ../../Docs/reference/ui/qualifications-kit.md:18: KeepEvidence
+# ../../Docs/reference/ui/qualifications-kit.md:18: RejectQualification
+# ../../Docs/reference/ui/qualifications-kit.md:18: RevokeQualification
+# ../../Docs/reference/ui/qualifications-kit.md:18: SubmitQualification
+# ../../Docs/reference/ui/qualifications-kit.md:18: VerifyQualification
+# ../../Docs/reference/ui/qualifications-kit.md:19: CheckQualification
+# ../../Docs/reference/ui/qualifications-kit.md:19: CurrentText
+# ../../Docs/reference/ui/qualifications-kit.md:19: HasValidQualification
+# ../../Docs/reference/ui/qualifications-kit.md:19: MissingQualifications
+# ../../Docs/reference/ui/qualifications-kit.md:19: PublishQualificationText
+# ../../Docs/reference/ui/qualifications-kit.md:19: QualificationGap
+# ../../Docs/reference/ui/qualifications-kit.md:20: AwaitingVerification
+# ../../Docs/reference/ui/qualifications-kit.md:20: LapsedWithin
+# ../../Docs/reference/ui/qualifications-kit.md:20: LapsingWithin
+# ../../Docs/reference/ui/qualifications-kit.md:20: QualificationsOf
+# ../../Docs/reference/ui/qualifications-kit.md:20: StillToSign
+# ../../Docs/reference/ui/qualifications-kit.md:22: EraseQualificationsOf
+
+## homes — name, kind, home, as; why; how many references name it
+AttachEvidence             function  -> QualificationEvidence static              # named in QualificationEvidence's security · 5 references in 4 files
+AwaitingVerification       function  -> QualificationDeskView static              # pinned · 1 reference in 1 file
+CheckQualification         function  -> QualificationRecords static              # pinned · 22 references in 6 files
+CurrentText                function  -> QualificationKind   instance (kind)     # first parameter · 3 references in 2 files
+EraseQualificationsOf      function  -> QualificationRecords static              # pinned · 3 references in 3 files
+EvidenceOf                 function  -> Qualification       instance (c)        # first parameter · 2 references in 1 file
+FindQualificationHolders   function  -> QualificationDeskView static              # pinned · 1 reference in 1 file
+HasValidQualification      function  -> QualificationRecords static              # pinned · 9 references in 6 files
+KeepEvidence               function  -> QualificationRecords static              # pinned · 2 references in 1 file
+KindToIssue                function  -> QualificationKind   static              # returns its type · 2 references in 1 file
+LapsedWithin               function  -> QualificationDeskView static              # pinned · 2 references in 2 files
+LapsingWithin              function  -> QualificationDeskView static              # pinned · 3 references in 2 files
+LineOf                     function  -> Qualification       instance (c)        # first parameter · 3 references in 1 file
+MissingQualifications      function  -> QualificationRecords static              # pinned · 2 references in 2 files
+NoticeDaysOf               function  -> Qualification       instance (c)        # first parameter · 4 references in 3 files
+PublishQualificationText   function  -> QualificationText   static              # named in QualificationText's security · 7 references in 4 files
+QualificationCardOf        function  -> Qualification       instance (c)        # first parameter · 1 reference in 1 file
+QualificationDay           function  -> QualificationRecords static              # pinned · 8 references in 2 files
+QualificationDeskOf        function  -> QualificationDeskView static              # pinned · 1 reference in 1 file
+QualificationGap           function  -> QualificationRecords static              # pinned · 1 reference in 1 file
+QualificationHoldsOn       function  -> Qualification       instance (c)        # first parameter · 2 references in 2 files
+QualificationLapsesAt      function  -> Qualification       instance (c)        # first parameter · 3 references in 1 file
+QualificationName          function  -> QualificationRecords static              # pinned · 4 references in 1 file
+QualificationToday         function  -> QualificationRecords static              # pinned · 7 references in 3 files
+QualificationValidUntil    function  -> Qualification       static              # its users · 5 references in 2 files
+QualificationWalletOf      function  -> QualificationWallet static              # pinned · 2 references in 1 file
+QualificationsOf           function  -> QualificationRecords static              # pinned · 3 references in 3 files
+RecordQualification        function  -> Qualification       static              # named in Qualification's security · 11 references in 7 files
+RejectQualification        function  -> Qualification       instance (qualification) # named in Qualification's security · 4 references in 3 files
+Renewed                    function  -> Qualification       instance (c)        # first parameter · 5 references in 3 files
+RevokeQualification        function  -> Qualification       instance (qualification) # named in Qualification's security · 8 references in 5 files
+SignQualification          function  -> Qualification       static              # named in Qualification's security · 11 references in 5 files
+StillToSign                function  -> QualificationWallet static              # pinned · 2 references in 2 files
+SubmitQualification        function  -> Qualification       static              # named in Qualification's security · 8 references in 4 files
+SubmittableKinds           function  -> QualificationWallet static              # pinned · 1 reference in 1 file
+TickQualification          function  -> Qualification       instance (c)        # first parameter · 1 reference in 1 file
+UntilQualificationTick     function  -> Qualification       instance (c)        # first parameter · 1 reference in 1 file
+VerifyQualification        function  -> Qualification       instance (qualification) # named in Qualification's security · 7 references in 4 files
+
+## beside — a workflow stays its own type, in its tracked entity's file
+QualificationLife          workflow  -> Qualification       # it tracks Qualification; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+QualificationState         enum      -> model/QualificationState.osy # from model/Checking.osy
+QualificationCheck         class     -> model/QualificationCheck.osy # from model/Checking.osy
+QualificationsSetup        class     -> model/QualificationsSetup.osy # from model/Credentials.osy
+QualificationCategory      enum      -> model/QualificationCategory.osy # from model/Credentials.osy
+QualificationKind          entity    -> model/QualificationKind.osy # from model/Credentials.osy
+QualificationText          entity    -> model/QualificationText.osy # from model/Credentials.osy
+QualificationStatus        enum      -> model/QualificationStatus.osy # from model/Credentials.osy
+QualificationPhase         enum      -> model/QualificationPhase.osy # from model/Credentials.osy
+QualificationEvidence      entity    -> model/QualificationEvidence.osy # from model/Credentials.osy
+QualificationRecorded      class     -> model/QualificationRecorded.osy # from model/Credentials.osy
+QualificationSubmitted     class     -> model/QualificationSubmitted.osy # from model/Credentials.osy
+QualificationRejected      class     -> model/QualificationRejected.osy # from model/Credentials.osy
+QualificationRevoked       class     -> model/QualificationRevoked.osy # from model/Credentials.osy
+QualificationExpiringSoon  class     -> model/QualificationExpiringSoon.osy # from model/Credentials.osy
+QualificationExpired       class     -> model/QualificationExpired.osy # from model/Credentials.osy
+MyQualificationsPage       component -> model/MyQualificationsPage.osy # from model/Pages.osy
+QualificationsDeskPage     component -> model/QualificationsDeskPage.osy # from model/Pages.osy
+QualificationKindsPage     component -> model/QualificationKindsPage.osy # from model/Pages.osy
+QualificationCardView      component -> model/QualificationCardView.osy # from model/Pages.osy
+QualificationsOfPerson     component -> model/QualificationsOfPerson.osy # from model/Pages.osy
+QualificationsDesk         component -> model/QualificationsDesk.osy # from model/Pages.osy
+QualificationLines         component -> model/QualificationLines.osy # from model/Pages.osy
+QualificationKinds         component -> model/QualificationKinds.osy # from model/Pages.osy
+EvidenceLine               class     -> model/EvidenceLine.osy  # from model/Reads.osy
+QualificationCard          class     -> model/QualificationCard.osy # from model/Reads.osy
+ToSign                     class     -> model/ToSign.osy        # from model/Reads.osy
+QualificationWallet        class     -> model/QualificationWallet.osy # from model/Reads.osy
+QualificationLine          class     -> model/QualificationLine.osy # from model/Reads.osy
+QualificationPerson        class     -> model/QualificationPerson.osy # from model/Reads.osy
+QualificationDeskView      class     -> model/QualificationDeskView.osy # from model/Reads.osy
+
+## stays
+ActsForHolder              policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+ChecksQualifications       policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+EvidenceLine               class     # kept a type of its own: your `keep` line
+IssuesQualifications       policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+ManagesQualificationKinds  policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+MyQualificationsPage       component # a type of its own
+Qualification              entity    # a type of its own
+QualificationCard          class     # kept a type of its own: your `keep` line
+QualificationCardView      component # a type of its own
+QualificationCategory      enum      # an enum keeps its name and place (it may type a stored field)
+QualificationCheck         class     # kept a type of its own: your `keep` line
+QualificationDeskView      class     # a class the plan gives members stays its own type
+QualificationEvidence      entity    # a type of its own
+QualificationExpired       class     # its full name is a stored key — every event raised keeps `Osysharp.Qualifications.QualificationExpired`, and its webhook name is made from it — and no migration line renames one
+QualificationExpiringSoon  class     # its full name is a stored key — every event raised keeps `Osysharp.Qualifications.QualificationExpiringSoon`, and its webhook name is made from it — and no migration line renames one
+QualificationKind          entity    # a type of its own
+QualificationKinds         component # a type of its own
+QualificationKindsPage     component # a type of its own
+QualificationLine          class     # kept a type of its own: your `keep` line
+QualificationLines         component # a type of its own
+QualificationPerson        class     # kept a type of its own: your `keep` line
+QualificationPhase         enum      # an enum keeps its name and place (it may type a stored field)
+QualificationRecorded      class     # its full name is a stored key — every event raised keeps `Osysharp.Qualifications.QualificationRecorded`, and its webhook name is made from it — and no migration line renames one
+QualificationRecords       class     # a class with behaviour stays its own type
+QualificationRejected      class     # its full name is a stored key — every event raised keeps `Osysharp.Qualifications.QualificationRejected`, and its webhook name is made from it — and no migration line renames one
+QualificationRevoked       class     # its full name is a stored key — every event raised keeps `Osysharp.Qualifications.QualificationRevoked`, and its webhook name is made from it — and no migration line renames one
+QualificationState         enum      # an enum keeps its name and place (it may type a stored field)
+QualificationStatus        enum      # an enum keeps its name and place (it may type a stored field)
+QualificationSubmitted     class     # its full name is a stored key — every event raised keeps `Osysharp.Qualifications.QualificationSubmitted`, and its webhook name is made from it — and no migration line renames one
+QualificationText          entity    # a type of its own
+QualificationWallet        class     # a class the plan gives members stays its own type
+QualificationsDesk         component # a type of its own
+QualificationsDeskPage     component # a type of its own
+QualificationsOfPerson     component # a type of its own
+QualificationsSetup        class     # its full name is a stored key — `Osysharp.Qualifications.QualificationsSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+ToSign                     class     # kept a type of its own: your `keep` line
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+EvidenceOf
+QualificationLapsesAt
+TickQualification
+UntilQualificationTick
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+QualificationCardView      # drawn only by QualificationsDesk, QualificationsOfPerson
+QualificationLines         # drawn only by QualificationsDesk
+
+## pins
+pin AwaitingVerification -> QualificationDeskView
+pin CheckQualification -> QualificationRecords
+pin EraseQualificationsOf -> QualificationRecords
+pin FindQualificationHolders -> QualificationDeskView
+pin HasValidQualification -> QualificationRecords
+pin KeepEvidence -> QualificationRecords
+pin LapsedWithin -> QualificationDeskView
+pin LapsingWithin -> QualificationDeskView
+pin MissingQualifications -> QualificationRecords
+pin QualificationDay -> QualificationRecords
+pin QualificationDeskOf -> QualificationDeskView
+pin QualificationGap -> QualificationRecords
+pin QualificationName -> QualificationRecords
+pin QualificationToday -> QualificationRecords
+pin QualificationWalletOf -> QualificationWallet
+pin QualificationsOf -> QualificationRecords
+pin StillToSign -> QualificationWallet
+pin SubmittableKinds -> QualificationWallet
+keep EvidenceLine
+keep QualificationCard
+keep QualificationCheck
+keep QualificationLine
+keep QualificationPerson
+keep ToSign
+internal EvidenceOf
+internal KindToIssue
+internal LineOf
+internal NoticeDaysOf
+internal QualificationCardOf
+internal QualificationDay
+internal QualificationHoldsOn
+internal QualificationLapsesAt
+internal QualificationName
+internal QualificationToday
+internal Renewed
+internal TickQualification
+internal UntilQualificationTick
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+AttachEvidence             QualificationEvidence.AttachEvidence            QualificationEvidence.Attach  # yours (renamed after the move, by hand: judge 1105)
+AwaitingVerification       QualificationDeskView.AwaitingVerification      QualificationDeskView.AwaitingVerification
+CheckQualification         QualificationRecords.CheckQualification         QualificationRecords.Check                      # yours
+CurrentText                kind.CurrentText                                kind.CurrentText
+EraseQualificationsOf      QualificationRecords.EraseQualificationsOf      QualificationRecords.EraseOf                    # yours
+EvidenceOf                 c.EvidenceOf                                    c.EvidenceOf
+FindQualificationHolders   QualificationDeskView.FindQualificationHolders  QualificationDeskView.FindHolders  # yours (renamed after the move, by hand: judge 1105)
+HasValidQualification      QualificationRecords.HasValidQualification      QualificationRecords.HasValid                   # yours
+KeepEvidence               QualificationRecords.KeepEvidence               QualificationRecords.KeepEvidence
+KindToIssue                QualificationKind.ToIssue                       QualificationKind.ToIssue
+LapsedWithin               QualificationDeskView.LapsedWithin              QualificationDeskView.LapsedWithin
+LapsingWithin              QualificationDeskView.LapsingWithin             QualificationDeskView.LapsingWithin
+LineOf                     c.LineOf                                        c.LineOf
+MissingQualifications      QualificationRecords.MissingQualifications      QualificationRecords.Missing                    # yours
+NoticeDaysOf               c.NoticeDaysOf                                  c.NoticeDaysOf
+PublishQualificationText   QualificationText.PublishQualificationText      QualificationText.Publish                       # needs a name: one word (candidate `Publish`); yours
+QualificationCardOf        c.CardOf                                        c.CardOf
+QualificationDay           QualificationRecords.QualificationDay           QualificationRecords.DayOf                      # needs a name: one word (candidate `Day`); yours
+QualificationDeskOf        QualificationDeskView.QualificationDeskOf       QualificationDeskView.Now                       # needs a name: a lone preposition (`Of`); yours
+QualificationGap           QualificationRecords.QualificationGap           QualificationRecords.Gap                        # needs a name: one word (candidate `Gap`); yours
+QualificationHoldsOn       c.HoldsOn                                       c.HoldsOn
+QualificationLapsesAt      c.LapsesAt                                      c.LapsesAt
+QualificationName          QualificationRecords.QualificationName          QualificationRecords.NameOf                     # needs a name: one word (candidate `Name`); yours
+QualificationToday         QualificationRecords.QualificationToday         QualificationRecords.Today                      # needs a name: one word (candidate `Today`); yours
+QualificationValidUntil    Qualification.QualificationValidUntil           Qualification.EndOfValidity                     # needs a name: the name of a field of its home (`ValidUntil`); yours
+QualificationWalletOf      QualificationWallet.QualificationWalletOf       QualificationWallet.OfPerson                    # needs a name: a lone preposition (`Of`); yours
+QualificationsOf           QualificationRecords.QualificationsOf           QualificationRecords.QualificationsOf
+RecordQualification        Qualification.RecordQualification               Qualification.Record                            # needs a name: one word (candidate `Record`); yours
+RejectQualification        qualification.RejectQualification               qualification.Reject                            # needs a name: one word (candidate `Reject`); yours
+Renewed                    c.Renewed                                       c.Renewed
+RevokeQualification        qualification.RevokeQualification               qualification.Revoke                            # needs a name: one word (candidate `Revoke`); yours
+SignQualification          Qualification.SignQualification                 Qualification.Sign                              # needs a name: one word (candidate `Sign`); yours
+StillToSign                QualificationWallet.StillToSign                 QualificationWallet.StillToSign
+SubmitQualification        Qualification.SubmitQualification               Qualification.Submit                            # needs a name: one word (candidate `Submit`); yours
+SubmittableKinds           QualificationWallet.SubmittableKinds            QualificationWallet.SubmittableKinds
+TickQualification          c.TickQualification                             c.Tick                                          # needs a name: one word (candidate `Tick`); yours
+UntilQualificationTick     c.UntilTick                                     c.UntilTick
+VerifyQualification        qualification.VerifyQualification               qualification.Verify                            # needs a name: one word (candidate `Verify`); yours

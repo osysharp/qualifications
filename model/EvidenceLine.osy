@@ -1,0 +1,9 @@
+namespace Osysharp.Qualifications;
+
+// What the pages read — shaped once here, so each page is drawing and nothing else.
+
+/// A file behind a qualification, as a page links it.
+public class EvidenceLine {
+  public Guid File;
+  public string Name = "";
+}

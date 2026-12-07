@@ -1,0 +1,4 @@
+namespace Osysharp.Qualifications;
+
+/// Where a qualification's own clock is — `QualificationLife` owns it.
+public enum QualificationPhase { Running, Over }

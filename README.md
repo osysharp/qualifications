@@ -11,7 +11,7 @@ that is Osysharp.UserAccounts.)
   signature keeps the version, the name typed and who signed.
 - **One call that answers** whether somebody holds it on a day — and when not, why not: *Hire waiver has not been
   signed.* · *Skipper's licence expired on 30 September 2026.* · *First aid certificate was revoked: the number did not
-  check out.* `QualificationGap(person, ["induction", "waiver"])` blocks anything that needs them.
+  check out.* `QualificationRecords.Gap(person, ["induction", "waiver"])` blocks anything that needs them.
 - **A notice before each lapses** and word when it does — silent for one renewed in time.
 - **Revocation** with the reason; nothing is edited away or deleted.
 
@@ -32,7 +32,7 @@ that is Osysharp.UserAccounts.)
 ```osy
 // app.osy
 use Osysharp.Identity@0;
-use Osysharp.Qualifications@0;
+use Osysharp.Qualifications@1;
 use Osysharp.Storage;
 ```
 
@@ -47,16 +47,16 @@ policy ActsForHolder(Principal holder) => holder == user || IsParentOf(holder); 
 app.Qualifications = new QualificationsSetup { RenewalNoticeDays = 30 };
 
 // Wherever a qualification matters:
-var why = QualificationGap(person, ["site-induction", "activity-waiver"]);
+var why = QualificationRecords.Gap(person, ["site-induction", "activity-waiver"]);
 if (why != "") { throw new ValidationException(why); }
 
 [On] void AskToRenew(QualificationExpiringSoon e) { /* tell e.Qualification.Holder */ }
 ```
 
-From code: `RecordQualification`, `SignQualification(holder, text, name)`, `SubmitQualification`, `KeepEvidence(upload)`,
-`AttachEvidence`, `VerifyQualification`, `RejectQualification`, `RevokeQualification`, `PublishQualificationText`, `CheckQualification`,
-`HasValidQualification`, `MissingQualifications`, `QualificationGap`, `QualificationsOf`, `LapsingWithin(days)`, `LapsedWithin(days)`,
-`AwaitingVerification`, `StillToSign(holder)`. Events: `QualificationRecorded`, `QualificationSubmitted`, `QualificationRejected`,
+From code: `Qualification.Record`, `Qualification.Sign(holder, text, name)`, `Qualification.Submit`, `QualificationRecords.KeepEvidence(upload)`,
+`QualificationEvidence.Attach`, `c.Verify()`, `c.Reject(reason)`, `c.Revoke(reason)`, `QualificationText.Publish`, `QualificationRecords.Check`,
+`QualificationRecords.HasValid`, `QualificationRecords.Missing`, `QualificationRecords.Gap`, `QualificationRecords.QualificationsOf`, `QualificationDeskView.LapsingWithin(days)`, `QualificationDeskView.LapsedWithin(days)`,
+`QualificationDeskView.AwaitingVerification`, `QualificationWallet.StillToSign(holder)`. Events: `QualificationRecorded`, `QualificationSubmitted`, `QualificationRejected`,
 `QualificationRevoked`, `QualificationExpiringSoon`, `QualificationExpired`. With Osysharp.ShiftScheduling, a rota position's
 requirements are answered by these qualifications (`Osysharp.ShiftScheduling.Qualifications` arrives by itself).
 
@@ -98,17 +98,17 @@ using Osysharp.Qualifications;
 [Test(Lake)]
 [runas(Dan)]
 void a_check_says_valid_expired_missing_or_revoked_in_a_sentence() {
-  var ada = CheckQualification(Ada, "safety-briefing");
+  var ada = QualificationRecords.Check(Ada, "safety-briefing");
   Assert.True(ada.IsValid);
   Assert.Equal("Safety briefing is valid until 28 February 2027.", ada.Reason);
-  var bo = CheckQualification(Bo, "safety-briefing");
+  var bo = QualificationRecords.Check(Bo, "safety-briefing");
   Assert.Equal(QualificationState.Expired, bo.State);
   Assert.Equal("Safety briefing expired on 30 September 2026.", bo.Reason);
-  Assert.Equal("No Skipper's licence on record.", CheckQualification(Eve, "skipper-licence").Reason);
-  Assert.Equal("Hire waiver has not been signed.", CheckQualification(Eve, "hire-waiver").Reason);
-  RevokeQualification(ada.Qualification!, "Briefed the wrong person");
-  Assert.Equal("Safety briefing was revoked: Briefed the wrong person.", CheckQualification(Ada, "safety-briefing").Reason);
-  Assert.Equal("There is no qualification kind 'sailing'.", Assert.Throws<ValidationException>(() => CheckQualification(Ada, "sailing")).Message);
+  Assert.Equal("No Skipper's licence on record.", QualificationRecords.Check(Eve, "skipper-licence").Reason);
+  Assert.Equal("Hire waiver has not been signed.", QualificationRecords.Check(Eve, "hire-waiver").Reason);
+  ada.Qualification!.Revoke("Briefed the wrong person");
+  Assert.Equal("Safety briefing was revoked: Briefed the wrong person.", QualificationRecords.Check(Ada, "safety-briefing").Reason);
+  Assert.Equal("There is no qualification kind 'sailing'.", Assert.Throws<ValidationException>(() => QualificationRecords.Check(Ada, "sailing")).Message);
 }
 ```
 
@@ -123,7 +123,7 @@ using Osysharp.Workflow;
 [Test(Lake)]
 [runas(Dan)]
 void a_holder_is_told_thirty_days_before_a_lapse_and_again_when_it_lapses() {
-  var c = CheckQualification(Ada, "safety-briefing").Qualification!;
+  var c = QualificationRecords.Check(Ada, "safety-briefing").Qualification!;
   Workflow.Settle(c);
   TestClock.Set(new DateTime(2027, 1, 28, 12, 0, 0));
   Workflow.Settle(c);
@@ -133,14 +133,14 @@ void a_holder_is_told_thirty_days_before_a_lapse_and_again_when_it_lapses() {
   Workflow.Settle(c);
   Background.Settle();
   Assert.Equal(1, Heard.Count(h => h.Event == "expiringsoon" && h.Detail == "safety-briefing:Ada Moreno"));
-  Assert.True(CheckQualification(Ada, "safety-briefing").ExpiresSoon);
-  Assert.Equal(1, LapsingWithin(30).Count);
+  Assert.True(QualificationRecords.Check(Ada, "safety-briefing").ExpiresSoon);
+  Assert.Equal(1, QualificationDeskView.LapsingWithin(30).Count);
   TestClock.Set(new DateTime(2027, 3, 1, 0, 1, 0));
   Workflow.Settle(c);
   Background.Settle();
   Assert.Equal(1, Heard.Count(h => h.Event == "expired" && h.Detail == "safety-briefing:Ada Moreno"));
   Assert.Equal(1, HeardCount("expiringsoon"));
-  Assert.Equal(1, LapsedWithin(30).Count);
+  Assert.Equal(1, QualificationDeskView.LapsedWithin(30).Count);
 }
 ```
 
@@ -155,7 +155,7 @@ using Osysharp.Qualifications;
 [runas(Ada)]
 void a_customer_reads_their_own_qualifications_and_nobody_elses() {
   Assert.Equal(1, Qualification.Count());
-  Assert.Equal(0, QualificationsOf(Bo).Count);
+  Assert.Equal(0, QualificationRecords.QualificationsOf(Bo).Count);
   runas(Dan) { Assert.Equal(2, Qualification.Count()); }
 }
 ```

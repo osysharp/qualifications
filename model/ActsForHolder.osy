@@ -1,0 +1,9 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+using Osysharp.Storage;
+
+/// THE SEAM — whether the caller acts for `holder`: reads their qualifications, signs a waiver for them, submits evidence
+/// for them. The holder themself, until the app widens it — a parent for a child:
+/// `policy ActsForHolder(Principal holder) => holder == user || Guardian.Any(g => g.Child == holder && g.Parent == user);`.
+virtual policy ActsForHolder(Principal holder) => holder == user;

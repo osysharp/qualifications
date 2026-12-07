@@ -1,0 +1,8 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+using Osysharp.Storage;
+
+/// THE SEAM — who decides what kinds exist and publishes the text a waiver is signed on. Whoever issues, until the app
+/// narrows it: `policy ManagesQualificationKinds => IsAdmin;`.
+virtual policy ManagesQualificationKinds => IssuesQualifications;

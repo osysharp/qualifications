@@ -1,0 +1,34 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Ui;
+
+/// One qualification as a card — its kind, where it stands, until when, the number on it, who signed — with the actions
+/// passed in.
+[Composable, Part]
+internal component QualificationCardView(QualificationCard c) {
+  render {
+    Stack(gap: 2, p: 5, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, role: UiRole.ListItem, label: c.Kind) {
+      Row(gap: 3, align: Align.Start, wrap: Wrapping.Wrap) {
+        Stack(gap: 0, grow: 1, minW: "0") {
+          Text(c.Kind, fontSize: FontSize.Heading, fontWeight: FontWeight.Semibold);
+          Text(c.Category + " · " + c.Until, fontSize: FontSize.Caption, color: Colors.TextMuted);
+        }
+        Badge(c.Standing, tone: c.Good ? Tone.Success : c.Warn ? Tone.Warning : c.Standing == "Renewed" ? Tone.Ghost : Tone.Danger);
+      }
+      if (c.Reference != "" || c.IssuedBy != "") {
+        Text((c.Reference != "" ? "No. " + c.Reference : "") + (c.Reference != "" && c.IssuedBy != "" ? " · " : "") + (c.IssuedBy != "" ? "Issued by " + c.IssuedBy : ""),
+             fontSize: FontSize.Caption, color: Colors.TextSecondary);
+      }
+      if (c.Signed != "") { Text(c.Signed, fontSize: FontSize.Caption, color: Colors.TextSecondary); }
+      if (c.Reason != "") { Text(c.Standing + ": " + c.Reason, fontSize: FontSize.Caption, color: Colors.Danger); }
+      if (c.Evidence.Count > 0) {
+        Row(gap: 3, wrap: Wrapping.Wrap) {
+          foreach (var e in c.Evidence) {
+            Link(fileAsset: e.File, color: Colors.Primary, fontSize: FontSize.Caption, fontWeight: FontWeight.Semibold) { Text(e.Name); }
+          }
+        }
+      }
+      Row(gap: 2, wrap: Wrapping.Wrap) { Slot; }
+    }
+  }
+}

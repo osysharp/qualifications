@@ -1,0 +1,32 @@
+# Osysharp.Qualifications — changes
+
+## 1.0.0
+- Grouped into classes (`osy restructure`). Calls move:
+  - `AttachEvidence(…)` → `QualificationEvidence.Attach(…)`
+  - `AwaitingVerification(…)` → `QualificationDeskView.AwaitingVerification(…)`
+  - `CheckQualification(…)` → `QualificationRecords.Check(…)`
+  - `CurrentText(kind)` → `kind.CurrentText()`
+  - `EraseQualificationsOf(…)` → `QualificationRecords.EraseOf(…)`
+  - `FindQualificationHolders(…)` → `QualificationDeskView.FindHolders(…)`
+  - `HasValidQualification(…)` → `QualificationRecords.HasValid(…)`
+  - `KeepEvidence(…)` → `QualificationRecords.KeepEvidence(…)`
+  - `LapsedWithin(…)` → `QualificationDeskView.LapsedWithin(…)`
+  - `LapsingWithin(…)` → `QualificationDeskView.LapsingWithin(…)`
+  - `MissingQualifications(…)` → `QualificationRecords.Missing(…)`
+  - `PublishQualificationText(…)` → `QualificationText.Publish(…)`
+  - `QualificationDeskOf(…)` → `QualificationDeskView.Now(…)`
+  - `QualificationGap(…)` → `QualificationRecords.Gap(…)`
+  - `QualificationValidUntil(…)` → `Qualification.EndOfValidity(…)`
+  - `QualificationWalletOf(…)` → `QualificationWallet.OfPerson(…)`
+  - `QualificationsOf(…)` → `QualificationRecords.QualificationsOf(…)`
+  - `RecordQualification(…)` → `Qualification.Record(…)`
+  - `RejectQualification(qualification, …)` → `qualification.Reject(…)`
+  - `RevokeQualification(qualification, …)` → `qualification.Revoke(…)`
+  - `SignQualification(…)` → `Qualification.Sign(…)`
+  - `StillToSign(…)` → `QualificationWallet.StillToSign(…)`
+  - `SubmitQualification(…)` → `Qualification.Submit(…)`
+  - `SubmittableKinds()` → `QualificationWallet.SubmittableKinds()`
+  - `VerifyQualification(qualification, …)` → `qualification.Verify(…)`
+- No longer public, so a project cannot call them: `EvidenceOf(…)`, `KindToIssue(…)`, `LineOf(…)`, `NoticeDaysOf(…)`, `QualificationCardOf(…)`, `QualificationDay(…)`, `QualificationHoldsOn(…)`, `QualificationLapsesAt(…)`, `QualificationName(…)`, `QualificationToday()`, `Renewed(…)`, `TickQualification(…)`, `UntilQualificationTick(…)`. They are the package's own now.
+- Published tools, actions and actors keep their names: what calls them by name is unchanged.
+- A project moves when it bumps the kit: `use Osysharp.Qualifications@1;`, then the calls above.

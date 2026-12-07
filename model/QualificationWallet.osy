@@ -1,0 +1,39 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+
+/// One person's qualifications as the caller may see them.
+public class QualificationWallet {
+  public Guid Person;
+  public string Name = "";
+  public List<QualificationCard> Cards = [];
+  public List<ToSign> Unsigned = [];
+
+  /// The kinds `holder` signs themselves and does not hold in force today — the waivers waiting for their signature.
+  public static List<QualificationKind> StillToSign(Principal holder) {
+    var kinds = QualificationKind.Where(k => k.Active && k.SignedByHolder).OrderBy(k => k.SortOrder).ThenBy(k => k.Name).Take(50).ToList();
+    return kinds.Where(k => !QualificationRecords.HasValid(holder, k.Key)).ToList();
+  }
+
+  /// `person`'s qualifications, and what they still have to sign — the pages' one read. Null: the signed-in person.
+  [Server, Authorize(IsAuthenticated)]
+  public static QualificationWallet OfPerson(Guid? person = null) {
+    var who = person == null ? CurrentPrincipal() : Principal.FirstOrDefault(p => p.Id == person.Value);
+    var wallet = new QualificationWallet();
+    if (who == null) { return wallet; }
+    wallet.Person = who.Id;
+    wallet.Name = QualificationRecords.NameOf(who);
+    wallet.Cards = QualificationRecords.QualificationsOf(who).Select(c => c.CardOf()).ToList();
+    foreach (var k in StillToSign(who)) {
+      var text = k.CurrentText();
+      if (text == null) { continue; }
+      wallet.Unsigned.Add(new ToSign { Kind = k.Id, Name = k.Name, Description = k.Description, Text = text.Id, Version = text.Version, Body = text.Body });
+    }
+    return wallet;
+  }
+
+  /// The kinds a person may submit themselves.
+  public static List<QualificationKind> SubmittableKinds() {
+    return QualificationKind.Where(k => k.Active && !k.SignedByHolder).OrderBy(k => k.SortOrder).ThenBy(k => k.Name).Take(100).ToList();
+  }
+}

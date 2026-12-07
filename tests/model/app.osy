@@ -39,7 +39,7 @@ List<string> SkipperNeeds() { return ["skipper-licence", "safety-briefing", "hir
 /// The dock hands a boat out — refused, with the kit's sentence, to somebody missing anything it needs.
 [Server, Authorize(IssuesQualifications)]
 public Hire HandOutBoat(Principal skipper, string boat) {
-  var why = QualificationGap(skipper, SkipperNeeds());
+  var why = QualificationRecords.Gap(skipper, SkipperNeeds());
   if (why != "") { throw new ValidationException(why); }
   var h = new Hire { Skipper = skipper, Boat = boat };
   UnitOfWork.Commit();

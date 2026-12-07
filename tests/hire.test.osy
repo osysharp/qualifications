@@ -46,6 +46,6 @@ int HeardCount(string what) { return Heard.Count(h => h.Event == what); }
 /// Ada signs the hire waiver for herself.
 Qualification AdaSigns() {
   Qualification? c = null;
-  runas(Ada) { c = SignQualification(Ada, WaiverText(), "Ada Moreno"); }
+  runas(Ada) { c = Qualification.Sign(Ada, WaiverText(), "Ada Moreno"); }
   return c!;
 }

@@ -1,0 +1,132 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+using Osysharp.Storage;
+
+/// What the kit keeps about one person: the qualifications they hold, whether they hold what a task needs now and why
+/// not, and the one call a privacy request erases them all with.
+public static class QualificationRecords {
+  /// Does `holder` hold a qualification of kind `kindKey` on day `on` (today by default) — and if not, why not? Of several,
+  /// the most favourable counts: in force beats waiting beats lapsed beats revoked beats nothing. Read as the caller: a
+  /// person asks about themself (or somebody they act for), whoever `ChecksQualifications` about anybody — anyone else is
+  /// told there is nothing on record. An unknown key is an error; a retired kind is Missing.
+  [SuppressWarning("cost-unbounded-read")]   // one person's qualifications of one kind: a handful, and truncating could hide the valid one
+  public static QualificationCheck Check(Principal holder, string kindKey, DateOnly? on = null) {
+    var kind = QualificationKind.FirstOrDefault(k => k.Key == kindKey);
+    if (kind == null) { throw new ValidationException("There is no qualification kind '" + kindKey + "'."); }
+    var day = on ?? Today();
+    var name = kind.Name;
+    if (!kind.Active) {
+      return new QualificationCheck { Kind = kindKey, State = QualificationState.Missing, Reason = name + " is no longer recognised." };
+    }
+    var held = Qualification.Where(c => c.Holder == holder && c.Kind == kind).ToList();
+    var valid = held.Where(c => c.HoldsOn(day))
+                    .OrderByDescending(c => c.ValidUntil == null ? DateOnly.MaxValue : c.ValidUntil.Value).FirstOrDefault();
+    if (valid != null) {
+      var soon = valid.ValidUntil != null && valid.ValidUntil.Value.AddDays(-valid.NoticeDaysOf()) < day;
+      return new QualificationCheck {
+        Kind = kindKey, State = QualificationState.Valid, IsValid = true, ExpiresSoon = soon, ValidUntil = valid.ValidUntil, Qualification = valid,
+        Reason = valid.ValidUntil == null ? name + " is valid and does not lapse." : name + " is valid until " + DayOf(valid.ValidUntil.Value) + ".",
+      };
+    }
+    var waiting = held.Where(c => c.Status == QualificationStatus.Submitted).OrderByDescending(c => c.RecordedAt).FirstOrDefault();
+    if (waiting != null) {
+      return new QualificationCheck { Kind = kindKey, State = QualificationState.Waiting, ValidUntil = waiting.ValidUntil, Qualification = waiting,
+                                   Reason = name + " is waiting for verification." };
+    }
+    var later = held.Where(c => c.Status == QualificationStatus.Recorded && c.IssuedOn > day).OrderBy(c => c.IssuedOn).FirstOrDefault();
+    if (later != null) {
+      return new QualificationCheck { Kind = kindKey, State = QualificationState.Missing, ValidUntil = later.ValidUntil, Qualification = later,
+                                   Reason = name + " holds only from " + DayOf(later.IssuedOn) + "." };
+    }
+    var lapsed = held.Where(c => c.Status == QualificationStatus.Recorded && c.ValidUntil != null).OrderByDescending(c => c.ValidUntil).FirstOrDefault();
+    if (lapsed != null) {
+      return new QualificationCheck { Kind = kindKey, State = QualificationState.Expired, ValidUntil = lapsed.ValidUntil, Qualification = lapsed,
+                                   Reason = name + " expired on " + DayOf(lapsed.ValidUntil!.Value) + "." };
+    }
+    var revoked = held.Where(c => c.Status == QualificationStatus.Revoked).OrderByDescending(c => c.ClosedAt).FirstOrDefault();
+    if (revoked != null) {
+      return new QualificationCheck { Kind = kindKey, State = QualificationState.Revoked, Qualification = revoked,
+                                   Reason = name + " was revoked: " + revoked.Reason + "." };
+    }
+    return new QualificationCheck { Kind = kindKey, State = QualificationState.Missing,
+                                 Reason = kind.SignedByHolder ? name + " has not been signed." : "No " + name + " on record." };
+  }
+
+  /// `Check(…).IsValid`.
+  public static bool HasValid(Principal holder, string kindKey, DateOnly? on = null) {
+    return Check(holder, kindKey, on).IsValid;
+  }
+
+  /// Everything `holder` lacks of `kindKeys` on `on` — the checks that are not valid, in the order asked. Empty when they
+  /// hold them all.
+  public static List<QualificationCheck> Missing(Principal holder, List<string> kindKeys, DateOnly? on = null) {
+    List<QualificationCheck> missing = [];
+    foreach (var key in kindKeys) {
+      var check = Check(holder, key, on);
+      if (!check.IsValid) { missing.Add(check); }
+    }
+    return missing;
+  }
+
+  /// Why `holder` may not go ahead for want of `kindKeys` — the first missing qualification's sentence — or "" when they hold
+  /// them all. The one call a door, a booking or a rota asks: `var why = QualificationRecords.Gap(person, ["waiver", "induction"]);`.
+  public static string Gap(Principal holder, List<string> kindKeys, DateOnly? on = null) {
+    var missing = Missing(holder, kindKeys, on);
+    return missing.Count == 0 ? "" : missing[0].Reason;
+  }
+
+  /// Every qualification of `holder` the caller may see, newest first.
+  [SuppressWarning("cost-unbounded-read")]   // one person's qualifications: a handful
+  public static List<Qualification> QualificationsOf(Principal holder) {
+    return Qualification.Include(c => c.Kind).Where(c => c.Holder == holder).OrderByDescending(c => c.IssuedOn).ToList();
+  }
+
+  // Forgetting a person: a privacy erasure (Osysharp.Privacy.Qualifications calls it), or somebody who has left.
+
+  /// Remove every qualification `person` holds, with its evidence and its files. Qualifications they recorded or signed for
+  /// somebody else stay: they are the other person's record. Answers how many rows went.
+  [Server, Authorize(IssuesQualifications)]
+  [SuppressWarning("cost-unbounded-read")]   // an erasure takes every row of one person, however many there are
+  public static int EraseOf(Principal person) {
+    var n = 0;
+    var held = Qualification.Where(c => c.Holder == person).Select(c => c.Id).ToList();
+    foreach (var e in QualificationEvidence.Include(e => e.File).Where(e => held.Contains(e.Qualification.Id)).ToList()) {
+      var file = e.File;
+      e.Delete();
+      file.Delete();
+      n = n + 1;
+    }
+    foreach (var c in Qualification.Where(c => c.Holder == person).ToList()) { c.Delete(); n = n + 1; }
+    UnitOfWork.Commit();
+    return n;
+  }
+
+  /// A person's name as the pages write it.
+  internal static string NameOf(Principal p) { return p.DisplayName != null && p.DisplayName != "" ? p.DisplayName : p.Email; }
+
+  // Putting qualifications on record — by staff, by the person signing, or by the person submitting with evidence — and
+  // taking them back.
+
+  /// Today, as the kit counts days (UTC).
+  internal static DateOnly Today() { return DateOnly.FromDateTime(DateTime.UtcNow); }
+
+  /// "3 May 2027".
+  internal static string DayOf(DateOnly d) { return d.ToString("d MMMM yyyy"); }
+
+  /// Keep a file just uploaded privately by the caller as theirs — a scan, a photo — ready to attach to a qualification.
+  /// Refused, with the reason, for anything but a PDF or a picture.
+  [Server, Authorize(IsAuthenticated)]
+  public static FileAsset KeepEvidence(UploadedFile upload) {
+    if (!upload.Path.StartsWith("uploads/") || !File.IsOwnUpload(upload.Path)) {
+      throw new ValidationException("Upload the file again, from this page.");
+    }
+    var type = upload.ContentType;
+    if (type != "application/pdf" && !type.StartsWith("image/")) { throw new ValidationException("Evidence is a PDF or a picture."); }
+    var bytes = File.ReadAllBytes(upload.Path);
+    var file = File.Create(upload.FileName, type, bytes);
+    File.Delete(upload.Path);
+    UnitOfWork.Commit();
+    return file;
+  }
+}

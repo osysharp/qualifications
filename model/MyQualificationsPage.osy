@@ -1,0 +1,26 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Ui;
+
+// The kit's pages, served at its routes in every app that uses it — in the app's own shell and theme:
+//
+//     /qualifications                    MyQualificationsPage       what the signed-in person holds, what they still sign
+//     /staff/qualifications              QualificationsDeskPage     what lapses soon, what waits for verification, a person's
+//     /staff/qualifications/kinds        QualificationKindsPage     the kinds, and the text each waiver is signed on
+//
+// ⚑ AN APP TAKES ONE OVER by declaring a component of the same name — with a `[Route]` of its own it is served there
+//   instead; without one, the address is not served. The parts (`QualificationsOfPerson`, `QualificationsDesk`,
+//   `QualificationKinds`, `QualificationCardView`) are `[Composable]`: a guardian's page of the app's own places
+//   `QualificationsOfPerson(child.Id)` to sign for a child. Every colour, face and size is a theme token, so a look
+//   re-skins them.
+
+/// The signed-in person's qualifications.
+[Route("/qualifications")] [Layout(WorkspaceFrame)] [Authorize] [Render(CSR)] [Title("Your qualifications")]
+public component MyQualificationsPage() {
+  render {
+    Stack(gap: 6, w: "100%", maxW: "960px") {
+      PageHead("Your qualifications", subtitle: "What you hold, until when — and anything still waiting for your signature.");
+      QualificationsOfPerson();
+    }
+  }
+}

@@ -1,0 +1,162 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+using Osysharp.Storage;
+using Osysharp.Ui;
+
+/// A person's qualifications — the signed-in person's, or (`person`) somebody they act for or may check — with what they
+/// still have to sign, the exact text shown before they sign it, and submitting one of their own with its evidence. In a
+/// test: `Ui.Click("Read and sign", within: "Hire waiver"); Ui.Check("I have read it and agree")`.
+[Composable]
+public component QualificationsOfPerson(Guid? person = null) {
+  QualificationWallet wallet = new QualificationWallet();
+  List<QualificationKind> kinds = [];
+  string done = "";
+  string problem = "";
+  // signing
+  ToSign? signing = null;
+  bool agreed = false;
+  string signedName = "";
+  // showing a signed text
+  QualificationCard? reading = null;
+  // submitting
+  bool submitting = false;
+  QualificationKind? kind = null;
+  DateOnly? issuedOn = null;
+  string reference = "";
+  string issuedBy = "";
+  List<UploadedFile> files = [];
+  // adding evidence to one already submitted
+  Guid attachingTo = Guid.Empty;
+
+  on mount { Load(); }
+  action Load() { wallet = QualificationWallet.OfPerson(person); }
+  action StartSign(ToSign s) { signing = s; agreed = false; signedName = ""; problem = ""; }
+  action StopSign() { signing = null; }
+  action Sign() {
+    problem = "";
+    if (!agreed) { problem = "Tick that you have read it and agree."; return; }
+    try {
+      Qualification.Sign(Principal.Single(p => p.Id == wallet.Person), QualificationText.Single(t => t.Id == signing!.Text), signedName);
+      done = $"{signing!.Name} is signed."; signing = null;
+      Load();
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+  action Read(QualificationCard c) { reading = c; }
+  action StopReading() { reading = null; }
+  action StartSubmit() { kinds = QualificationWallet.SubmittableKinds(); kind = null; issuedOn = null; reference = ""; issuedBy = ""; files = []; problem = ""; submitting = true; }
+  action StopSubmit() { submitting = false; }
+  action Took(UploadedFile f) { var next = files.ToList(); next.Add(f); files = next; }
+  action Submit() {
+    problem = "";
+    if (kind == null) { problem = "Choose what it is."; return; }
+    if (issuedOn == null) { problem = "Say when it was issued."; return; }
+    try {
+      var c = Qualification.Submit(Principal.Single(p => p.Id == wallet.Person), kind!.Key, issuedOn!.Value, reference, issuedBy);
+      foreach (var f in files) { QualificationEvidence.Attach(c, QualificationRecords.KeepEvidence(f)); }
+      done = $"{kind!.Name} is sent for verification."; submitting = false;
+      Load();
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+  action StartAttach(QualificationCard c) { attachingTo = c.Id; problem = ""; }
+  action Attach(UploadedFile f) {
+    problem = "";
+    try { QualificationEvidence.Attach(Qualification.Single(c => c.Id == attachingTo), QualificationRecords.KeepEvidence(f)); done = "The file is added."; attachingTo = Guid.Empty; Load(); }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 6) {
+      if (done != "") { Alert(done, tone: Tone.Success); }
+      if (problem != "" && signing == null && !submitting) { Alert(problem, tone: Tone.Danger); }
+      if (wallet.Unsigned.Count > 0) {
+        Stack(gap: 2) {
+          SectionLabel("Waiting for your signature");
+          Stack(gap: 3, role: UiRole.List, label: "Waiting for your signature") {
+            foreach (var s in wallet.Unsigned) {
+              Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap, p: 5, bg: Colors.Warning.Subtle, borderW: 1, border: Colors.Border,
+                  rounded: Radius.Lg, role: UiRole.ListItem, label: s.Name) {
+                Stack(gap: 0, grow: 1, minW: "0") {
+                  Text(s.Name, fontWeight: FontWeight.Semibold);
+                  Text(s.Description != "" ? s.Description : "Read it, then sign with your name.", fontSize: FontSize.Caption, color: Colors.TextSecondary);
+                }
+                Button("Read and sign", onPress: () => StartSign(s), tone: Tone.Primary, size: Size.Sm);
+              }
+            }
+          }
+        }
+      }
+      Stack(gap: 2) {
+        Row(gap: 2, align: Align.Center) {
+          Box(grow: 1) { SectionLabel("Held"); }
+          Button("Add a qualification", onPress: StartSubmit, size: Size.Sm);
+        }
+        Stack(gap: 3, role: (wallet.Cards.Count == 0) ? UiRole.Group : UiRole.List, label: "Held") {
+          if (wallet.Cards.Count == 0) { EmptyState("Nothing on record yet", body: "Licences, certificates, inductions and signed agreements appear here."); }
+          foreach (var c in wallet.Cards) {
+            QualificationCardView(c) {
+              if (c.TextBody != "") { Button("Read what was signed", onPress: () => Read(c), size: Size.Sm, tone: Tone.Ghost); }
+              if (c.CanAttach) { Button("Add a file", onPress: () => StartAttach(c), size: Size.Sm, tone: Tone.Ghost); }
+            }
+          }
+        }
+      }
+    }
+    if (signing != null) {
+      Dialog(signing!.Name, onDismiss: StopSign, subtitle: "Version " + signing!.Version + ". Read it all before you sign — what you sign is kept exactly as shown.") {
+        Box(maxH: "320px", overflow: Overflow.Auto, p: 4, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Md,
+            role: UiRole.Region, label: "The text") {
+          Text(signing!.Body, whiteSpace: WhiteSpace.PreWrap);
+        }
+        Checkbox("I have read it and agree", value: agreed);
+        Field("Your full name, as your signature", value: signedName);
+        if (wallet.Name != "") { Hint("Signing for " + wallet.Name + "."); }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) {
+          Button("Cancel", onPress: StopSign, tone: Tone.Ghost);
+          Button("Sign", onPress: Sign, tone: Tone.Primary);
+        }
+      }
+    }
+    if (reading != null) {
+      Dialog(reading!.Kind, onDismiss: StopReading, subtitle: reading!.Signed) {
+        Box(maxH: "420px", overflow: Overflow.Auto, p: 4, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Md) {
+          Text(reading!.TextBody, whiteSpace: WhiteSpace.PreWrap);
+        }
+        Row(gap: 2, justify: Justify.End) { Button("Close", onPress: StopReading, tone: Tone.Ghost); }
+      }
+    }
+    if (submitting) {
+      Dialog("Add a qualification", onDismiss: StopSubmit, subtitle: "Staff check it before it counts. Add a scan or a photo of it.") {
+        Dropdown("What it is", value: kind, options: kinds, placeholder: "Choose") { k => Text(k.Name); }
+        Row(gap: 3, wrap: Wrapping.Wrap) {
+          Box(w: "200px") { DatePicker("Issued on", value: issuedOn); }
+          Box(w: "200px") { Field("Number on it", value: reference); }
+          Box(w: "240px") { Field("Issued by", value: issuedBy); }
+        }
+        Upload(privately: true, accept: "application/pdf,image/*", onUploaded: Took) {
+          Row(gap: 2, align: Align.Center, p: 3, borderW: 1, border: Colors.Border, rounded: Radius.Md) {
+            Text("Choose a file", fontWeight: FontWeight.Medium, color: Colors.Primary);
+            Text("PDF or a picture", fontSize: FontSize.Caption, color: Colors.TextMuted);
+          }
+        }
+        foreach (var f in files) { Text(f.FileName, fontSize: FontSize.Caption, color: Colors.TextSecondary); }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) {
+          Button("Cancel", onPress: StopSubmit, tone: Tone.Ghost);
+          Button("Send for verification", onPress: Submit, tone: Tone.Primary);
+        }
+      }
+    }
+    if (attachingTo != Guid.Empty) {
+      Dialog("Add a file", onDismiss: () => { attachingTo = Guid.Empty; }, subtitle: "A scan or a photo of it — PDF or a picture.") {
+        Upload(privately: true, accept: "application/pdf,image/*", onUploaded: Attach) {
+          Row(gap: 2, align: Align.Center, p: 3, borderW: 1, border: Colors.Border, rounded: Radius.Md) {
+            Text("Choose a file", fontWeight: FontWeight.Medium, color: Colors.Primary);
+          }
+        }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      }
+    }
+  }
+}

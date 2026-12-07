@@ -1,0 +1,18 @@
+namespace Osysharp.Qualifications;
+
+// The answer other code asks for: does this person hold what is needed, on this day — and when not, why not, in a
+// sentence a person can be shown. A door, a booking, a shift rota, a checkout all ask the same one call.
+
+/// What a check found. ⚠ Appended, never inserted.
+public enum QualificationState {
+  /// Holds one in force that day.
+  [Label("Valid")] Valid,
+  /// Held one, and it lapsed.
+  [Label("Expired")] Expired,
+  /// Has none on record (or only one that starts later).
+  [Label("Missing")] Missing,
+  /// The one held was revoked.
+  [Label("Revoked")] Revoked,
+  /// Submitted one, still waiting for verification.
+  [Label("Waiting for verification")] Waiting,
+}

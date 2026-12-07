@@ -1,0 +1,14 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Ui;
+
+/// The kinds.
+[Route("/staff/qualifications/kinds")] [Layout(WorkspaceFrame)] [Authorize(ManagesQualificationKinds)] [Render(CSR)] [Title("Qualification kinds")]
+public component QualificationKindsPage() {
+  render {
+    Stack(gap: 6, w: "100%", maxW: "1000px") {
+      PageHead("Qualification kinds", subtitle: "What you recognise, how long each holds, and the text a waiver is signed on.");
+      QualificationKinds();
+    }
+  }
+}

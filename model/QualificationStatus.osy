@@ -1,0 +1,13 @@
+namespace Osysharp.Qualifications;
+
+/// Where a qualification stands. ⚠ Appended, never inserted. Whether one has LAPSED is not a status — it is its dates.
+public enum QualificationStatus {
+  /// In force from `IssuedOn` (until `ValidUntil`, when it has one).
+  [Label("Recorded")] Recorded,
+  /// Submitted by the person, waiting for staff to look at the evidence.
+  [Label("Waiting for verification")] Submitted,
+  /// Staff looked and did not accept it — `Reason` says why.
+  [Label("Not accepted")] Rejected,
+  /// Taken back — `Reason` says why.
+  [Label("Revoked")] Revoked,
+}

@@ -1,0 +1,40 @@
+namespace Osysharp.Qualifications;
+
+/// A kind of qualification an organisation recognises: "Forklift licence", "Site induction", "Activity waiver".
+public entity QualificationKind {
+  /// The stable key code refers to ("forklift-licence"); it never changes once the kind exists.
+  [Required, Unique("A qualification kind with this key already exists."), Immutable, MaxLength(60)] string Key;
+  /// What people read ("Forklift licence").
+  [Required, MaxLength(120)] string Name;
+  [MaxLength(500)] string Description = "";
+  QualificationCategory Category = QualificationCategory.Certificate;
+  /// How many months one is valid for from the day it is issued; empty: it does not lapse.
+  [Min(1), Max(600)] int? ValidForMonths;
+  /// Days before it lapses that its holder is told; empty: the app's `RenewalNoticeDays`.
+  [Min(0), Max(365)] int? NoticeDays;
+  /// The person signs it themselves (or whoever acts for them), on the kind's current text — a waiver, a declaration.
+  bool SignedByHolder = false;
+  /// One a person submits needs a file (a scan, a photo) before it is verified.
+  bool NeedsEvidence = false;
+  /// Retired kinds are kept — qualifications point at them — and issued no more.
+  bool Active = true;
+  int SortOrder = 0;
+
+  security {
+    allow read when IsAuthenticated || IsAnonymous;
+    allow create, update when ManagesQualificationKinds;
+  }
+
+  /// The kind with key `kindKey` — refused, with the reason, for an unknown or retired one.
+  internal static QualificationKind ToIssue(string kindKey) {
+    var kind = QualificationKind.FirstOrDefault(k => k.Key == kindKey);
+    if (kind == null) { throw new ValidationException("There is no qualification kind '" + kindKey + "'."); }
+    if (!kind.Active) { throw new ValidationException(kind.Name + " is no longer issued."); }
+    return kind;
+  }
+
+  /// The text a kind is signed on now — its latest version — or null when it has none.
+  public QualificationText? CurrentText() {
+    return QualificationText.Where(t => t.Kind == this).OrderByDescending(t => t.Version).FirstOrDefault();
+  }
+}

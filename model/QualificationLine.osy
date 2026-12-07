@@ -1,0 +1,11 @@
+namespace Osysharp.Qualifications;
+
+/// A qualification in one of the desk's lists.
+public class QualificationLine {
+  public Guid Id;
+  public Guid Person;
+  public string Name = "";
+  public string Kind = "";
+  public string Detail = "";
+  public List<EvidenceLine> Evidence = [];
+}

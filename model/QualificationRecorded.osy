@@ -1,0 +1,5 @@
+namespace Osysharp.Qualifications;
+
+/// A qualification is in force: recorded by staff, signed, or verified.
+[Event("Qualification recorded")]
+public sealed class QualificationRecorded { public Qualification Qualification; }

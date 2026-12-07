@@ -1,0 +1,11 @@
+namespace Osysharp.Qualifications;
+
+/// What sort of thing a kind is — for grouping and wording. ⚠ Appended, never inserted.
+public enum QualificationCategory {
+  [Label("Licence")] Licence,
+  [Label("Certificate")] Certificate,
+  [Label("Induction")] Induction,
+  [Label("Waiver")] Waiver,
+  [Label("Check")] Check,
+  [Label("Other")] Other,
+}

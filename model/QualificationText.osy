@@ -1,0 +1,33 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+
+/// One version of the text a kind is signed on. Never changed: a new wording is a new version, and every signature
+/// keeps the version it was given on.
+[Unique(Kind, Version, "That version of the text already exists.")]
+public entity QualificationText {
+  [Required, Immutable] QualificationKind Kind;
+  [Immutable, Min(1)] int Version;
+  [Required, Immutable, MaxLength(20000)] string Body;
+  [Immutable] DateTime PublishedAt = DateTime.UtcNow;
+  [Immutable] Principal? PublishedBy;
+
+  security {
+    allow read when IsAuthenticated || IsAnonymous;
+    allow create when ManagesQualificationKinds;
+    deny create except via Publish;
+  }
+
+  /// Publish a new wording for a kind people sign. The versions already signed stay as they were; from now on people
+  /// sign this one.
+  [Server, Authorize(ManagesQualificationKinds)]
+  public static QualificationText Publish(QualificationKind kind, string body) {
+    if (string.IsNullOrWhiteSpace(body)) { throw new ValidationException("Write the text people sign."); }
+    var current = kind.CurrentText();
+    if (current != null && current.Body == body.Trim()) { return current; }
+    var text = new QualificationText { Kind = kind, Version = current == null ? 1 : current.Version + 1, Body = body.Trim(),
+                                    PublishedBy = CurrentPrincipal() };
+    UnitOfWork.Commit();
+    return text;
+  }
+}

@@ -1,0 +1,14 @@
+namespace Osysharp.Qualifications;
+
+// The data of Osysharp.Qualifications — the kinds an organisation recognises, the texts a waiver is signed on, the
+// qualifications people hold and the evidence behind them — and what the kit asks its app and tells it.
+
+/// How the app runs qualifications — `app.Qualifications = new QualificationsSetup { … }`. Every member has a working default.
+[AppSetting("Qualifications")]
+public class QualificationsSetup {
+  /// How many days before a qualification lapses its holder is told (`QualificationExpiringSoon`), unless its kind says
+  /// otherwise. 0: no notice.
+  public int RenewalNoticeDays = 30;
+  /// Whether people may submit a qualification of their own (a certificate they hold) for staff to verify.
+  public bool HoldersSubmit = true;
+}

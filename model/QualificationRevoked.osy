@@ -1,0 +1,5 @@
+namespace Osysharp.Qualifications;
+
+/// A qualification was taken back — `Qualification.Reason` says why.
+[Event("Qualification revoked")]
+public sealed class QualificationRevoked { public Qualification Qualification; }

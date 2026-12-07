@@ -1,0 +1,5 @@
+namespace Osysharp.Qualifications;
+
+/// A person submitted a qualification; it waits for staff to verify it.
+[Event("Qualification submitted")]
+public sealed class QualificationSubmitted { public Qualification Qualification; }

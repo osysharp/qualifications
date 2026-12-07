@@ -1,0 +1,13 @@
+namespace Osysharp.Qualifications;
+
+/// What a check found: the state, a sentence a person can read, and the qualification that decided it.
+public class QualificationCheck {
+  public string Kind = "";
+  public QualificationState State;
+  public bool IsValid;
+  /// Valid, and lapsing within its notice — time to renew.
+  public bool ExpiresSoon;
+  public DateOnly? ValidUntil;
+  public string Reason = "";
+  public Qualification? Qualification;
+}

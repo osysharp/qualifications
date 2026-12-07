@@ -1,0 +1,124 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Ui;
+
+/// The kinds, and adding or changing one — with the text a waiver is signed on, each new wording a new version. In a
+/// test: `Ui.Click("Add a kind"); Ui.Fill("Key", "first-aid")`.
+[Composable]
+[Authorize(ManagesQualificationKinds)]
+public component QualificationKinds() {
+  List<QualificationKind> kinds = [];
+  List<QualificationText> texts = [];
+  bool editing = false;
+  Guid editingId = Guid.Empty;
+  string key = "";
+  string name = "";
+  string description = "";
+  QualificationCategory category = QualificationCategory.Certificate;
+  int months = 0;
+  bool signed = false;
+  bool evidence = false;
+  bool active = true;
+  Guid wording = Guid.Empty;
+  string wordingName = "";
+  string body = "";
+  string done = "";
+  string problem = "";
+
+  on mount { Load(); }
+  action Load() {
+    kinds = QualificationKind.OrderBy(k => k.SortOrder).ThenBy(k => k.Name).Take(100).ToList();
+    texts = QualificationText.Include(t => t.Kind).OrderByDescending(t => t.Version).Take(300).ToList();
+  }
+  action StartNew() { editingId = Guid.Empty; key = ""; name = ""; description = ""; category = QualificationCategory.Certificate; months = 0;
+                      signed = false; evidence = false; active = true; problem = ""; editing = true; }
+  action Edit(QualificationKind k) { editingId = k.Id; key = k.Key; name = k.Name; description = k.Description; category = k.Category;
+                                  months = k.ValidForMonths ?? 0; signed = k.SignedByHolder; evidence = k.NeedsEvidence; active = k.Active;
+                                  problem = ""; editing = true; }
+  action Stop() { editing = false; }
+  action Save() {
+    problem = "";
+    try {
+      var k = editingId == Guid.Empty ? new QualificationKind { Key = key.Trim().ToLower(), Name = name.Trim(), SortOrder = kinds.Count + 1 }
+                                       : QualificationKind.Single(x => x.Id == editingId);
+      k.Name = name.Trim(); k.Description = description.Trim(); k.Category = category;
+      k.ValidForMonths = months > 0 ? months : null; k.SignedByHolder = signed; k.NeedsEvidence = evidence; k.Active = active;
+      UnitOfWork.Commit();
+      done = $"{k.Name} is saved."; editing = false;
+      Load();
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+  action StartWording(QualificationKind k) {
+    wording = k.Id; wordingName = k.Name; problem = "";
+    var current = texts.Where(t => t.Kind.Id == k.Id).FirstOrDefault();
+    body = current == null ? "" : current.Body;
+  }
+  action StopWording() { wording = Guid.Empty; }
+  action Publish() {
+    problem = "";
+    try {
+      var t = QualificationText.Publish(QualificationKind.Single(k => k.Id == wording), body);
+      done = $"{wordingName} is signed on version {t.Version} from now on."; wording = Guid.Empty;
+      Load();
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+
+  render {
+    Stack(gap: 4) {
+      Row(gap: 2, justify: Justify.End) { Button("Add a kind", onPress: StartNew, tone: Tone.Primary, size: Size.Sm); }
+      if (done != "") { Alert(done, tone: Tone.Success); }
+      Stack(gap: 0, bg: Colors.Surface, borderW: 1, border: Colors.Border, rounded: Radius.Lg, overflow: Overflow.Hidden, role: (kinds.Count == 0) ? UiRole.Group : UiRole.List, label: "Kinds") {
+        if (kinds.Count == 0) { Box(p: 5) { EmptyState("No kinds yet", body: "Add what you recognise — a licence, an induction, a waiver people sign."); } }
+        foreach (var k in kinds) {
+          Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap, px: 4, py: 3, borderBW: 1, border: Colors.Border, role: UiRole.ListItem, label: k.Name) {
+            Stack(gap: 0, grow: 1, minW: "0") {
+              Text(k.Name, fontWeight: FontWeight.Medium, color: k.Active ? Colors.OnSurface : Colors.TextMuted);
+              Text(k.Category.Label + " · " + k.Key + " · " + (k.ValidForMonths == null ? "does not lapse" : $"holds {k.ValidForMonths} months")
+                   + (k.SignedByHolder ? " · signed by the person" : "") + (k.NeedsEvidence ? " · needs evidence" : ""),
+                   fontSize: FontSize.Caption, color: Colors.TextMuted);
+              if (k.SignedByHolder) {
+                var latest = texts.Where(t => t.Kind.Id == k.Id).FirstOrDefault();
+                Text(latest == null ? "No text yet — nobody can sign it" : $"Text version {latest.Version} · published {latest.PublishedAt.ToString("d MMM yyyy")}",
+                     fontSize: FontSize.Caption, color: latest == null ? Colors.Danger : Colors.TextSecondary);
+              }
+            }
+            if (!k.Active) { Badge("Retired", tone: Tone.Ghost); }
+            if (k.SignedByHolder) { Button("Text", onPress: () => StartWording(k), size: Size.Sm, tone: Tone.Ghost); }
+            Button("Edit", onPress: () => Edit(k), size: Size.Sm, tone: Tone.Ghost);
+          }
+        }
+      }
+    }
+    if (editing) {
+      Dialog(editingId == Guid.Empty ? "Add a kind" : "Change " + name, onDismiss: Stop, subtitle: "Qualifications already held keep the dates they were given.") {
+        Row(gap: 3, wrap: Wrapping.Wrap) {
+          Box(w: "220px") { Field("Key", value: key, placeholder: "first-aid", hint: "How code refers to it; never changes", disabled: editingId != Guid.Empty); }
+          Box(w: "280px") { Field("Name", value: name, placeholder: "First aid certificate"); }
+        }
+        TextAreaField("What it is", value: description, rows: 2);
+        Row(gap: 3, wrap: Wrapping.Wrap) {
+          Box(w: "200px") { Dropdown("Category", value: category); }
+          Box(w: "200px") { NumberField("Holds for (months)", value: months, min: 0, hint: "0: does not lapse"); }
+        }
+        Checkbox("The person signs it themselves", value: signed);
+        Checkbox("Needs evidence when submitted", value: evidence);
+        Checkbox("Issued now", value: active);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) {
+          Button("Cancel", onPress: Stop, tone: Tone.Ghost);
+          Button("Save", onPress: Save, tone: Tone.Primary);
+        }
+      }
+    }
+    if (wording != Guid.Empty) {
+      Dialog("The text of " + wordingName, onDismiss: StopWording, subtitle: "Publishing makes a new version. Everyone who signed keeps the version they signed.") {
+        TextAreaField("Text", value: body, rows: 12);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Row(gap: 2, justify: Justify.End) {
+          Button("Cancel", onPress: StopWording, tone: Tone.Ghost);
+          Button("Publish this version", onPress: Publish, tone: Tone.Primary);
+        }
+      }
+    }
+  }
+}

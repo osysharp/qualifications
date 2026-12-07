@@ -1,0 +1,5 @@
+namespace Osysharp.Qualifications;
+
+/// A qualification lapsed, and nothing newer of its kind replaces it.
+[Event("Qualification expired")]
+public sealed class QualificationExpired { public Qualification Qualification; }

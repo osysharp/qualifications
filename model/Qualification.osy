@@ -1,0 +1,282 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+using Osysharp.Storage;
+
+public workflow QualificationLife {
+  Tracks    = Qualification.Phase;
+  Autostart = true;
+  Initial   = Running;
+
+  /// Verified, revoked or rejected — the clock is set again.
+  event Changed();
+
+  state Running {
+    Expire { Within = this.Item.UntilTick(); Accrues = false; }
+    on Expire {
+      if (this.Item.Tick()) { goto Over; }
+      goto Running;
+    }
+    on Changed {
+      if (this.Item.Status == QualificationStatus.Revoked || this.Item.Status == QualificationStatus.Rejected) { goto Over; }
+      goto Running;
+    }
+  }
+
+  terminal success Over { }
+}
+
+/// A qualification one person holds: of a kind, from a day, until a day (the LAST day it holds). Made only by the kit's
+/// functions — recorded, signed or submitted — and never edited into something else: renewing is a new one; revoking
+/// and rejecting keep the row, with the reason.
+[SuppressWarning("cost-row-rule-asked-of-every-caller")]   // the holder's rule is asked of everyone who holds one, by design
+public entity Qualification {
+  [Required, Immutable] Principal Holder;
+  [Required, Immutable] QualificationKind Kind;
+  /// The first day it holds.
+  [Immutable] DateOnly IssuedOn;
+  /// The last day it holds; empty when its kind does not lapse.
+  [Immutable] DateOnly? ValidUntil;
+  /// The number on it — a licence number, a certificate id.
+  [Immutable, MaxLength(100), Classification(Personal.Content)] string Reference = "";
+  /// Who issued it outside this app — "Royal Yachting Association", "St John Ambulance".
+  [Immutable, MaxLength(120)] string IssuedBy = "";
+  QualificationStatus Status = QualificationStatus.Recorded;
+  /// Who put it on record — staff, or the person who submitted or signed it.
+  [Immutable] Principal? RecordedBy;
+  [Immutable] DateTime RecordedAt = DateTime.UtcNow;
+  /// For a signed one: the text version signed, who signed (the holder, or whoever acts for them), the name they typed,
+  /// and when.
+  [Immutable] QualificationText? Text;
+  [Immutable] Principal? SignedBy;
+  [Immutable, MaxLength(200), Classification(Personal.Content)] string SignedName = "";
+  [Immutable] DateTime? SignedAt;
+  /// Who verified a submitted one, and when.
+  Principal? VerifiedBy;
+  DateTime? VerifiedAt;
+  /// Revoked or rejected: who, when, and why.
+  Principal? ClosedBy;
+  DateTime? ClosedAt;
+  [MaxLength(300), Classification(Personal.Content)] string Reason = "";
+  [MaxLength(500), Classification(Personal.Content)] string Note = "";
+  /// The lapse its holder was last told about, so each is told once.
+  DateOnly? NoticeFor;
+  QualificationPhase Phase;          // no default — QualificationLife owns it
+
+  invariant ValidUntil == null || ValidUntil >= IssuedOn message "A qualification cannot lapse before it is issued.";
+
+  security {
+    allow read when IsAuthenticated where ActsForHolder(Holder);
+    allow read when ChecksQualifications || IssuesQualifications;
+    allow create, update when IsAuthenticated;
+    deny create except via Record, Sign, Submit;
+    deny update Status except via Verify, Reject, Revoke;
+    deny update VerifiedBy, VerifiedAt except via Verify;
+    deny update ClosedBy, ClosedAt, Reason except via Reject, Revoke;
+    deny update Note except via Verify;
+    deny update NoticeFor;
+    allow delete when IssuesQualifications;
+    deny delete except via QualificationRecords.EraseOf;
+  }
+
+  /// Does this qualification hold on day `d`: in force, issued by then, not past its last day.
+  internal bool HoldsOn(DateOnly d) {
+    if (this.Status != QualificationStatus.Recorded) { return false; }
+    if (this.IssuedOn > d) { return false; }
+    return this.ValidUntil == null || d <= this.ValidUntil.Value;
+  }
+
+  /// The days before this qualification lapses that its holder is told — its kind's, else the app's.
+  internal int NoticeDaysOf() { return this.Kind.NoticeDays ?? App.Setting<QualificationsSetup>().RenewalNoticeDays; }
+
+  /// Is there a qualification of the same kind for the same person in force past this one's end — a renewal?
+  internal bool Renewed() {
+    if (this.ValidUntil == null) { return false; }
+    var end = this.ValidUntil.Value;
+    var holder = this.Holder;
+    var kind = this.Kind;
+    var id = this.Id;
+    return Qualification.Any(o => o.Id != id && o.Holder == holder && o.Kind == kind && o.Status == QualificationStatus.Recorded
+                               && (o.ValidUntil == null || o.ValidUntil > end));
+  }
+
+  // Each qualification's clock, as the system: the notice before it lapses and word when it does — both only when nothing
+  // newer of its kind replaces it, so a person who renewed in time hears nothing. A qualification that does not lapse, or one
+  // waiting for verification, sleeps until something changes it.
+
+  /// The moment a qualification stops holding: the start of the day after its last.
+  internal DateTime LapsesAt() { return this.ValidUntil!.Value.AddDays(1).ToDateTime(new TimeOnly(0, 0)); }
+
+  /// How long until something is due — the notice, or the lapse — never below zero. Nothing is due for one that does not
+  /// lapse or is not in force.
+  internal TimeSpan UntilTick() {
+    if (this.Status != QualificationStatus.Recorded || this.ValidUntil == null) { return TimeSpan.FromDays(36500); }
+    var now = DateTime.UtcNow;
+    var lapses = this.LapsesAt();
+    var days = this.NoticeDaysOf();
+    var notice = this.ValidUntil.Value.AddDays(-days).ToDateTime(new TimeOnly(0, 0));
+    var at = days > 0 && this.NoticeFor != this.ValidUntil && notice < lapses ? notice : lapses;
+    return at <= now ? TimeSpan.Zero : at - now;
+  }
+
+  /// Does what is due now; true when the qualification's clock is over (it lapsed, or it is no longer in force).
+  internal bool Tick() {
+    if (this.Status == QualificationStatus.Revoked || this.Status == QualificationStatus.Rejected) { return true; }
+    if (this.Status != QualificationStatus.Recorded || this.ValidUntil == null) { return false; }
+    var now = DateTime.UtcNow;
+    if (this.LapsesAt() <= now) {
+      // One put on record after it had already lapsed (an old certificate entered for the history) is not news.
+      if (!this.Renewed() && this.RecordedAt < this.LapsesAt()) { Raise(new QualificationExpired { Qualification = this }); }
+      return true;
+    }
+    var days = this.NoticeDaysOf();
+    if (days > 0 && this.NoticeFor != this.ValidUntil && this.ValidUntil.Value.AddDays(-days).ToDateTime(new TimeOnly(0, 0)) <= now) {
+      this.NoticeFor = this.ValidUntil;
+      if (!this.Renewed()) { Raise(new QualificationExpiringSoon { Qualification = this }); }
+    }
+    return false;
+  }
+
+  internal List<EvidenceLine> EvidenceOf() {
+    return QualificationEvidence.Where(e => e.Qualification == this).OrderBy(e => e.AddedAt).Take(20).ToList()
+      .Select(e => new EvidenceLine { File = e.File.Id, Name = e.Name }).ToList();
+  }
+
+  /// A qualification as the pages show it.
+  internal QualificationCard CardOf() {
+    var today = QualificationRecords.Today();
+    var holds = this.HoldsOn(today);
+    var soon = holds && this.ValidUntil != null && this.ValidUntil.Value.AddDays(-this.NoticeDaysOf()) < today;
+    var lapsed = this.Status == QualificationStatus.Recorded && this.ValidUntil != null && this.ValidUntil.Value < today;
+    var standing = this.Status == QualificationStatus.Revoked ? "Revoked"
+      : this.Status == QualificationStatus.Rejected ? "Not accepted"
+      : this.Status == QualificationStatus.Submitted ? "Waiting for verification"
+      : lapsed ? (this.Renewed() ? "Renewed" : "Expired")
+      : this.IssuedOn > today ? "Not yet valid"
+      : soon ? "Expires soon" : "Valid";
+    return new QualificationCard {
+      Id = this.Id, Kind = this.Kind.Name, Category = this.Kind.Category.Label, Standing = standing,
+      Good = holds && !soon, Warn = soon || this.Status == QualificationStatus.Submitted,
+      Until = this.ValidUntil == null ? "Does not lapse" : (lapsed ? "Expired on " : "Until ") + QualificationRecords.DayOf(this.ValidUntil.Value),
+      Reference = this.Reference, IssuedBy = this.IssuedBy,
+      Signed = this.SignedAt == null ? "" : "Signed by " + QualificationRecords.NameOf(this.SignedBy!) + " as “" + this.SignedName + "” on "
+               + QualificationRecords.DayOf(DateOnly.FromDateTime(this.SignedAt.Value)) + (this.Text != null ? " · text version " + this.Text!.Version : ""),
+      Reason = this.Reason, TextBody = this.Text == null ? "" : this.Text!.Body,
+      Evidence = this.EvidenceOf(),
+      CanAttach = this.Status == QualificationStatus.Submitted,
+      CanRevoke = this.Status == QualificationStatus.Recorded && !lapsed,
+    };
+  }
+
+  internal QualificationLine LineOf(string detail) {
+    return new QualificationLine { Id = this.Id, Person = this.Holder.Id, Name = QualificationRecords.NameOf(this.Holder), Kind = this.Kind.Name, Detail = detail,
+                                Evidence = this.EvidenceOf() };
+  }
+
+  /// The last day a qualification issued on `issuedOn` holds, for `months` months; empty for one that does not lapse.
+  /// 3 May + 12 months holds through 2 May the next year; month ends clamp (31 January + 1 month → 27 or 28 February).
+  public static DateOnly? EndOfValidity(DateOnly issuedOn, int? months) {
+    if (months == null) { return null; }
+    return issuedOn.AddMonths(months.Value).AddDays(-1);
+  }
+
+  /// Staff record that `holder` holds a qualification of kind `kindKey`, from `issuedOn` (today by default) — in force at
+  /// once. `reference` is the number on it, `issuedBy` who issued it outside this app.
+  [Server, Authorize(IssuesQualifications)]
+  public static Qualification Record(Principal holder, string kindKey, DateOnly? issuedOn = null, string reference = "",
+                                     string issuedBy = "", string note = "") {
+    var kind = QualificationKind.ToIssue(kindKey);
+    var from = issuedOn ?? QualificationRecords.Today();
+    var me = CurrentPrincipal();
+    var c = new Qualification { Holder = holder, Kind = kind, IssuedOn = from, ValidUntil = EndOfValidity(from, kind.ValidForMonths),
+                             Reference = reference.Trim(), IssuedBy = issuedBy.Trim(), RecordedBy = me, Note = note.Trim(),
+                             VerifiedBy = me, VerifiedAt = DateTime.UtcNow };
+    Raise(new QualificationRecorded { Qualification = c });
+    UnitOfWork.Commit();
+    return c;
+  }
+
+  /// Sign a kind people sign themselves — a waiver, a declaration — for `holder` (yourself, or somebody you act for), on
+  /// `text`: the version you were shown. Refused, with the reason, when the text has changed since, when no name is typed,
+  /// or when you may not sign for them. In force from today.
+  [Server, Authorize(IsAuthenticated)]
+  public static Qualification Sign(Principal holder, QualificationText text, string signedName) {
+    var kind = text.Kind;
+    if (!kind.Active) { throw new ValidationException(kind.Name + " is no longer signed."); }
+    if (!kind.SignedByHolder) { throw new ValidationException(kind.Name + " is recorded by staff, not signed."); }
+    if (!ActsForHolder(holder)) { throw new NotAuthorized("You can only sign for yourself, or for somebody you act for."); }
+    var current = kind.CurrentText();
+    if (current == null || current.Id != text.Id) {
+      throw new ValidationException("The text of " + kind.Name + " has changed since you read it — read the new version and sign that.");
+    }
+    if (string.IsNullOrWhiteSpace(signedName)) { throw new ValidationException("Type your full name to sign."); }
+    var me = CurrentPrincipal();
+    var today = QualificationRecords.Today();
+    var c = new Qualification { Holder = holder, Kind = kind, IssuedOn = today, ValidUntil = EndOfValidity(today, kind.ValidForMonths),
+                             RecordedBy = me, Text = text, SignedBy = me, SignedName = signedName.Trim(), SignedAt = DateTime.UtcNow };
+    Raise(new QualificationRecorded { Qualification = c });
+    UnitOfWork.Commit();
+    return c;
+  }
+
+  /// Submit a qualification you (or somebody you act for) hold, for staff to verify — a certificate from elsewhere. It counts
+  /// once verified. A kind that needs evidence waits for a file (`QualificationEvidence.Attach`) before it can be.
+  [Server, Authorize(IsAuthenticated)]
+  public static Qualification Submit(Principal holder, string kindKey, DateOnly issuedOn, string reference = "", string issuedBy = "") {
+    if (!App.Setting<QualificationsSetup>().HoldersSubmit) { throw new ValidationException("Qualifications are recorded by staff here."); }
+    if (!ActsForHolder(holder)) { throw new NotAuthorized("You can only submit your own qualifications, or those of somebody you act for."); }
+    var kind = QualificationKind.ToIssue(kindKey);
+    if (kind.SignedByHolder) { throw new ValidationException(kind.Name + " is signed, not submitted."); }
+    if (issuedOn > QualificationRecords.Today()) { throw new ValidationException("A qualification cannot be issued in the future."); }
+    var c = new Qualification { Holder = holder, Kind = kind, IssuedOn = issuedOn, ValidUntil = EndOfValidity(issuedOn, kind.ValidForMonths),
+                             Reference = reference.Trim(), IssuedBy = issuedBy.Trim(), RecordedBy = CurrentPrincipal(),
+                             Status = QualificationStatus.Submitted };
+    Raise(new QualificationSubmitted { Qualification = c });
+    UnitOfWork.Commit();
+    return c;
+  }
+
+  /// Staff accept a submitted qualification: it counts from now. Refused when its kind needs evidence and none is attached.
+  [Server, Authorize(IssuesQualifications)]
+  public void Verify(string note = "") {
+    if (this.Status != QualificationStatus.Submitted) { throw new ValidationException("That qualification is not waiting for verification."); }
+    if (this.Kind.NeedsEvidence && !QualificationEvidence.Any(e => e.Qualification == this)) {
+      throw new ValidationException(this.Kind.Name + " needs evidence before it is verified.");
+    }
+    this.Status = QualificationStatus.Recorded;
+    this.VerifiedBy = CurrentPrincipal();
+    this.VerifiedAt = DateTime.UtcNow;
+    if (note.Trim() != "") { this.Note = note.Trim(); }
+    QualificationLife.RaiseChanged(this);
+    Raise(new QualificationRecorded { Qualification = this });
+    UnitOfWork.Commit();
+  }
+
+  /// Staff do not accept a submitted qualification, saying why.
+  [Server, Authorize(IssuesQualifications)]
+  public void Reject(string reason) {
+    if (string.IsNullOrWhiteSpace(reason)) { throw new ValidationException("Say why it is not accepted."); }
+    if (this.Status != QualificationStatus.Submitted) { throw new ValidationException("That qualification is not waiting for verification."); }
+    this.Status = QualificationStatus.Rejected;
+    this.ClosedBy = CurrentPrincipal();
+    this.ClosedAt = DateTime.UtcNow;
+    this.Reason = reason.Trim();
+    QualificationLife.RaiseChanged(this);
+    Raise(new QualificationRejected { Qualification = this });
+    UnitOfWork.Commit();
+  }
+
+  /// Take a qualification back, saying why. The row stays, with the reason; it stops counting at once.
+  [Server, Authorize(IssuesQualifications)]
+  public void Revoke(string reason) {
+    if (string.IsNullOrWhiteSpace(reason)) { throw new ValidationException("Say why the qualification is revoked."); }
+    if (this.Status == QualificationStatus.Revoked) { throw new ValidationException("That qualification is already revoked."); }
+    this.Status = QualificationStatus.Revoked;
+    this.ClosedBy = CurrentPrincipal();
+    this.ClosedAt = DateTime.UtcNow;
+    this.Reason = reason.Trim();
+    QualificationLife.RaiseChanged(this);
+    Raise(new QualificationRevoked { Qualification = this });
+    UnitOfWork.Commit();
+  }
+}

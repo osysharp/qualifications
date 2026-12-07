@@ -1,0 +1,61 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+
+/// The desk's lists: lapsing within `days`, lapsed within `days`, waiting for verification.
+public class QualificationDeskView {
+  public List<QualificationLine> Lapsing = [];
+  public List<QualificationLine> Lapsed = [];
+  public List<QualificationLine> Waiting = [];
+
+  /// Qualifications in force that lapse within `days` days and that nothing newer of their kind replaces — whom to ask to
+  /// renew — soonest first.
+  [Server, Authorize(ChecksQualifications)]
+  public static List<Qualification> LapsingWithin(int days, int take = 200) {
+    var today = QualificationRecords.Today();
+    var horizon = today.AddDays(days);
+    var soon = Qualification.Include(c => c.Kind).Include(c => c.Holder)
+      .Where(c => c.Status == QualificationStatus.Recorded && c.ValidUntil != null && c.ValidUntil >= today && c.ValidUntil <= horizon)
+      .OrderBy(c => c.ValidUntil).Take(take).ToList();
+    return soon.Where(c => !c.Renewed()).ToList();
+  }
+
+  /// Qualifications that lapsed in the last `days` days and were not renewed — who is no longer covered.
+  [Server, Authorize(ChecksQualifications)]
+  public static List<Qualification> LapsedWithin(int days, int take = 200) {
+    var today = QualificationRecords.Today();
+    var since = today.AddDays(-days);
+    var gone = Qualification.Include(c => c.Kind).Include(c => c.Holder)
+      .Where(c => c.Status == QualificationStatus.Recorded && c.ValidUntil != null && c.ValidUntil < today && c.ValidUntil >= since)
+      .OrderByDescending(c => c.ValidUntil).Take(take).ToList();
+    return gone.Where(c => !c.Renewed()).ToList();
+  }
+
+  /// Submitted qualifications waiting for staff, oldest first.
+  [Server, Authorize(IssuesQualifications)]
+  public static List<Qualification> AwaitingVerification(int take = 100) {
+    return Qualification.Include(c => c.Kind).Include(c => c.Holder).Where(c => c.Status == QualificationStatus.Submitted)
+      .OrderBy(c => c.RecordedAt).Take(take).ToList();
+  }
+
+  [Server, Authorize(ChecksQualifications)]
+  public static QualificationDeskView Now(int days) {
+    var view = new QualificationDeskView();
+    view.Lapsing = LapsingWithin(days).Select(c => c.LineOf("Until " + QualificationRecords.DayOf(c.ValidUntil!.Value))).ToList();
+    view.Lapsed = LapsedWithin(days).Select(c => c.LineOf("Expired on " + QualificationRecords.DayOf(c.ValidUntil!.Value))).ToList();
+    if (IssuesQualifications) {
+      view.Waiting = AwaitingVerification().Select(c => c.LineOf("Issued " + QualificationRecords.DayOf(c.IssuedOn)
+        + (c.Reference != "" ? " · " + c.Reference : "") + (c.IssuedBy != "" ? " · " + c.IssuedBy : ""))).ToList();
+    }
+    return view;
+  }
+
+  /// People whose name or address holds `search` (at most 20).
+  [Server, Authorize(ChecksQualifications)]
+  public static List<QualificationPerson> FindHolders(string search) {
+    var q = search.Trim();
+    if (q.Length < 2) { return []; }
+    return Principal.Where(p => p.DisplayName.Contains(q) || p.Email.Contains(q)).OrderBy(p => p.DisplayName).Take(20).ToList()
+      .Select(p => new QualificationPerson { Id = p.Id, Name = QualificationRecords.NameOf(p), Email = p.Email }).ToList();
+  }
+}

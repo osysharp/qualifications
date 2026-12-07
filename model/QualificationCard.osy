@@ -1,0 +1,23 @@
+namespace Osysharp.Qualifications;
+
+/// A qualification as a page shows it.
+public class QualificationCard {
+  public Guid Id;
+  public string Kind = "";
+  public string Category = "";
+  /// "Valid", "Expires soon", "Expired", "Waiting for verification", "Not accepted", "Revoked", "Not yet valid".
+  public string Standing = "";
+  public bool Good;
+  public bool Warn;
+  /// "Until 2 May 2027", "Does not lapse", "Expired on …".
+  public string Until = "";
+  public string Reference = "";
+  public string IssuedBy = "";
+  /// "Signed by Ada Moreno as “Ada Moreno” on 2 November 2026 · text version 2".
+  public string Signed = "";
+  public string Reason = "";
+  public string TextBody = "";
+  public List<EvidenceLine> Evidence = [];
+  public bool CanAttach;
+  public bool CanRevoke;
+}

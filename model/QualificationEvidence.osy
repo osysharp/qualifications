@@ -1,0 +1,35 @@
+namespace Osysharp.Qualifications;
+
+using Osysharp.Identity;
+using Osysharp.Storage;
+
+/// A file behind a qualification — a scan of the certificate, a photo of the licence. Readable wherever the qualification is.
+[SuppressWarning("cost-row-rule-asked-of-every-caller")]
+public entity QualificationEvidence {
+  [Required, Immutable] Qualification Qualification;
+  [Required, Immutable, Attachment] FileAsset File;
+  [Immutable, MaxLength(200)] string Name = "";
+  [Immutable] DateTime AddedAt = DateTime.UtcNow;
+  [Immutable] Principal? AddedBy;
+
+  security {
+    allow read when IsAuthenticated where ActsForHolder(Qualification.Holder);
+    allow read when ChecksQualifications || IssuesQualifications;
+    allow create when IsAuthenticated;
+    deny create except via Attach;
+    allow delete when IssuesQualifications;
+    deny delete except via QualificationRecords.EraseOf;
+  }
+
+  /// Attach `file` — the caller's own (`QualificationRecords.KeepEvidence`) — to a qualification: by the holder (or whoever acts for them) while
+  /// it waits for verification, by staff who issue at any time. Whoever may read the qualification may then read the file.
+  [Server, Authorize(IsAuthenticated)]
+  public static QualificationEvidence Attach(Osysharp.Qualifications.Qualification qualification, FileAsset file) {
+    if (!IssuesQualifications && !(ActsForHolder(qualification.Holder) && qualification.Status == QualificationStatus.Submitted)) {
+      throw new NotAuthorized("Evidence is added while a qualification waits for verification, or by staff.");
+    }
+    var e = new QualificationEvidence { Qualification = qualification, File = file, Name = file.Name, AddedBy = CurrentPrincipal() };
+    UnitOfWork.Commit();
+    return e;
+  }
+}
