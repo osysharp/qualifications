@@ -18,7 +18,7 @@ public class QualificationWallet {
   /// `person`'s qualifications, and what they still have to sign — the pages' one read. Null: the signed-in person.
   [Server, Authorize(IsAuthenticated)]
   public static QualificationWallet OfPerson(Guid? person = null) {
-    var who = person == null ? CurrentPrincipal() : Principal.FirstOrDefault(p => p.Id == person.Value);
+    var who = person == null ? Principal.Current() : Principal.FirstOrDefault(p => p.Id == person.Value);
     var wallet = new QualificationWallet();
     if (who == null) { return wallet; }
     wallet.Person = who.Id;

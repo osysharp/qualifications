@@ -187,7 +187,7 @@ public entity Qualification {
                                      string issuedBy = "", string note = "") {
     var kind = QualificationKind.ToIssue(kindKey);
     var from = issuedOn ?? QualificationRecords.Today();
-    var me = CurrentPrincipal();
+    var me = Principal.Current();
     var c = new Qualification { Holder = holder, Kind = kind, IssuedOn = from, ValidUntil = EndOfValidity(from, kind.ValidForMonths),
                              Reference = reference.Trim(), IssuedBy = issuedBy.Trim(), RecordedBy = me, Note = note.Trim(),
                              VerifiedBy = me, VerifiedAt = DateTime.UtcNow };
@@ -210,7 +210,7 @@ public entity Qualification {
       throw new ValidationException("The text of " + kind.Name + " has changed since you read it — read the new version and sign that.");
     }
     if (string.IsNullOrWhiteSpace(signedName)) { throw new ValidationException("Type your full name to sign."); }
-    var me = CurrentPrincipal();
+    var me = Principal.Current();
     var today = QualificationRecords.Today();
     var c = new Qualification { Holder = holder, Kind = kind, IssuedOn = today, ValidUntil = EndOfValidity(today, kind.ValidForMonths),
                              RecordedBy = me, Text = text, SignedBy = me, SignedName = signedName.Trim(), SignedAt = DateTime.UtcNow };
@@ -229,7 +229,7 @@ public entity Qualification {
     if (kind.SignedByHolder) { throw new ValidationException(kind.Name + " is signed, not submitted."); }
     if (issuedOn > QualificationRecords.Today()) { throw new ValidationException("A qualification cannot be issued in the future."); }
     var c = new Qualification { Holder = holder, Kind = kind, IssuedOn = issuedOn, ValidUntil = EndOfValidity(issuedOn, kind.ValidForMonths),
-                             Reference = reference.Trim(), IssuedBy = issuedBy.Trim(), RecordedBy = CurrentPrincipal(),
+                             Reference = reference.Trim(), IssuedBy = issuedBy.Trim(), RecordedBy = Principal.Current(),
                              Status = QualificationStatus.Submitted };
     Raise(new QualificationSubmitted { Qualification = c });
     UnitOfWork.Commit();
@@ -244,7 +244,7 @@ public entity Qualification {
       throw new ValidationException(this.Kind.Name + " needs evidence before it is verified.");
     }
     this.Status = QualificationStatus.Recorded;
-    this.VerifiedBy = CurrentPrincipal();
+    this.VerifiedBy = Principal.Current();
     this.VerifiedAt = DateTime.UtcNow;
     if (note.Trim() != "") { this.Note = note.Trim(); }
     QualificationLife.RaiseChanged(this);
@@ -258,7 +258,7 @@ public entity Qualification {
     if (string.IsNullOrWhiteSpace(reason)) { throw new ValidationException("Say why it is not accepted."); }
     if (this.Status != QualificationStatus.Submitted) { throw new ValidationException("That qualification is not waiting for verification."); }
     this.Status = QualificationStatus.Rejected;
-    this.ClosedBy = CurrentPrincipal();
+    this.ClosedBy = Principal.Current();
     this.ClosedAt = DateTime.UtcNow;
     this.Reason = reason.Trim();
     QualificationLife.RaiseChanged(this);
@@ -272,7 +272,7 @@ public entity Qualification {
     if (string.IsNullOrWhiteSpace(reason)) { throw new ValidationException("Say why the qualification is revoked."); }
     if (this.Status == QualificationStatus.Revoked) { throw new ValidationException("That qualification is already revoked."); }
     this.Status = QualificationStatus.Revoked;
-    this.ClosedBy = CurrentPrincipal();
+    this.ClosedBy = Principal.Current();
     this.ClosedAt = DateTime.UtcNow;
     this.Reason = reason.Trim();
     QualificationLife.RaiseChanged(this);
